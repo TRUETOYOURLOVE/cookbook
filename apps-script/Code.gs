@@ -4,7 +4,7 @@
  * Script properties needed: COOKBOOK_PASSWORD (set by the owner; never in code).
  * Deploy as a web app: Execute as "Me", access "Anyone".
  */
-var TABS = { recipes: 'Recipes', ingredients: 'Ingredients', steps: 'Steps', costs: 'Costs', conversions: 'Conversions', names: 'Names' };
+var TABS = { recipes: 'Recipes', ingredients: 'Ingredients', steps: 'Steps', costs: 'Costs', conversions: 'Conversions', names: 'Names', translations: 'Translations' };
 var RECIPE_FIELDS = ['Dish', 'On the menu', 'Source', 'Cook / author', 'Region', 'Minutes', 'Course', 'Technique',
   'In-service finish', 'Diet', 'Contains (allergens)', 'Pork / alcohol', 'House notes', 'Yield', 'Yield unit', 'Yield basis'];
 var TOKEN_DAYS = 30;
@@ -73,6 +73,8 @@ function values_(key) {
   }
   return v;
 }
+// A tab the dashboard can live without: an empty list if it is not in the sheet.
+function optional_(key) { return ss_().getSheetByName(TABS[key]) ? values_(key) : []; }
 function loadAll_() {
   var rec = values_('recipes');
   var linkCol = rec[0].indexOf('Source link');
@@ -81,7 +83,7 @@ function loadAll_() {
     for (var i = 0; i < rich.length; i++) { var u = rich[i][0] && rich[i][0].getLinkUrl(); if (u) rec[i + 1][linkCol] = u; }
   }
   return { recipes: rec, ingredients: values_('ingredients'), steps: values_('steps'), costs: values_('costs'),
-    conversions: values_('conversions'), names: values_('names'), sheetUrl: ss_().getUrl(), loadedAt: new Date().toISOString() };
+    conversions: values_('conversions'), names: values_('names'), translations: optional_('translations'), sheetUrl: ss_().getUrl(), loadedAt: new Date().toISOString() };
 }
 
 /* ---------- writing ---------- */
