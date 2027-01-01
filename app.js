@@ -1,0 +1,394 @@
+(function () {
+  'use strict';
+  var API = String(window.COOKBOOK_API || '').trim();
+  var app = document.getElementById('app');
+  var S = { token: '', data: null, recipes: [], ingBy: {}, stepBy: {}, costs: [], settings: { gp: [0.7, 0.8, 0.9], iva: 0 }, filter: { q: '', menu: false, course: '', diet: '', source: '' } };
+  try { S.token = localStorage.getItem('cb_token') || ''; } catch (e) { S.token = ''; }
+
+  /* ---------- small helpers ---------- */
+  function h(tag, attrs) {
+    var el = document.createElement(tag), i, k;
+    attrs = attrs || {};
+    for (k in attrs) {
+      if (!Object.prototype.hasOwnProperty.call(attrs, k) || attrs[k] == null || attrs[k] === false) continue;
+      if (k === 'class') el.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]);
+      else if (k === 'value') el.value = attrs[k];
+      else if (k === 'checked') el.checked = !!attrs[k];
+      else el.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, kid) {
+    if (kid == null || kid === false) return;
+    if (Array.isArray(kid)) { kid.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  function num(x) { if (x === '' || x == null) return null; var n = Number(x); return isNaN(n) ? null : n; }
+  function fmt(n, dp) {
+    if (n == null) return '';
+    var d = dp == null ? (Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2) : dp;
+    return Number(n.toFixed(d)).toLocaleString('en-GB', { maximumFractionDigits: d });
+  }
+  function eur(n) { return n == null ? '' : '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(n) { return Math.round(n * 100) + '%'; }
+  function tagsOf(v) { return String(v || '').split(';').map(function (t) { return t.trim(); }).filter(Boolean); }
+  function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } }); return out.sort(function (a, b) { return a.localeCompare(b); }); }
+  function table(rows) {
+    if (!rows || !rows.length) return [];
+    var head = rows[0].map(function (x) { return String(x); });
+    return rows.slice(1).map(function (r) { var o = {}; head.forEach(function (k, i) { if (k) o[k] = r[i]; }); return o; });
+  }
+  var ERR = {
+    wrong_password: 'That password is not right.', locked: 'Too many wrong tries. Wait ten minutes and try again.',
+    no_password_set: 'No password is set yet. Add COOKBOOK_PASSWORD to the script properties.', auth: 'Your sign-in has expired. Sign in again.',
+    bad_request: 'The cookbook could not read that request.', unknown_action: 'The cookbook script is out of date. Paste the latest Code.gs and redeploy.'
+  };
+  function call(action, payload) {
+    var body = { action: action, token: S.token };
+    for (var k in payload || {}) body[k] = payload[k];
+    return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+      if (!r.ok) throw new Error('The cookbook script answered with an error (' + r.status + ').');
+      return r.json();
+    }).then(function (j) {
+      if (!j.ok) { if (j.error === 'auth') signOut(true); throw new Error(ERR[j.error] || j.error || 'Something went wrong.'); }
+      return j;
+    });
+  }
+  function signOut(silent) { S.token = ''; S.data = null; try { localStorage.removeItem('cb_token'); } catch (e) {} if (!silent) render(); else viewLogin(ERR.auth); }
+
+  /* ---------- data ---------- */
+  function shape(data) {
+    S.data = data;
+    S.recipes = table(data.recipes).filter(function (r) { return String(r['Recipe ID'] || '') !== ''; });
+    S.gpKeys = (data.recipes[0] || []).map(String).filter(function (k) { return k.indexOf('Price at ') === 0; });
+    S.ingBy = {}; S.stepBy = {};
+    table(data.ingredients).forEach(function (r) { var id = r['Recipe ID']; if (!id) return; (S.ingBy[id] = S.ingBy[id] || []).push(r); });
+    table(data.steps).forEach(function (r) { var id = r['Recipe ID']; if (!id) return; (S.stepBy[id] = S.stepBy[id] || []).push(r); });
+    Object.keys(S.ingBy).forEach(function (id) { S.ingBy[id].sort(function (a, b) { return (num(a['Order']) || 0) - (num(b['Order']) || 0); }); });
+    Object.keys(S.stepBy).forEach(function (id) { S.stepBy[id].sort(function (a, b) { return (num(a['Step']) || 0) - (num(b['Step']) || 0); }); });
+    var head = (data.costs[0] || []).map(String), iSet = head.indexOf('Setting'), iVal = head.indexOf('Value');
+    var gp = [], iva = 0;
+    S.costs = [];
+    data.costs.slice(1).forEach(function (r) {
+      if (String(r[0] || '').trim() !== '') S.costs.push({ item: String(r[0]), unit: String(r[1] || ''), cost: num(r[2]), supplier: String(r[3] || ''), date: String(r[4] || ''), notes: String(r[5] || ''), lines: num(r[6]) || 0 });
+      if (iSet >= 0) {
+        var name = String(r[iSet] || ''), v = num(r[iVal]);
+        if (name.indexOf('GP target') === 0 && v != null) gp.push(v);
+        if (name.indexOf('IVA') === 0 && v != null) iva = v;
+      }
+    });
+    S.settings = { gp: gp.length ? gp : [0.7, 0.8, 0.9], iva: iva };
+    S.recipes.forEach(function (r) {
+      var ing = (S.ingBy[r['Recipe ID']] || []).map(function (x) { return x['Ingredient']; }).join(' ');
+      r._hay = [r['Dish'], r['Cook / author'], r['Source'], r['Region'], r['Course'], r['Technique'], r['Diet'], r['Contains (allergens)'], ing].join(' ').toLowerCase();
+      r._cost = typeof r['Recipe cost (€)'] === 'number' ? r['Recipe cost (€)'] : null;
+      r._per = num(r['Cost per portion / piece (€)']);
+    });
+  }
+  function recipe(id) { for (var i = 0; i < S.recipes.length; i++) if (S.recipes[i]['Recipe ID'] === id) return S.recipes[i]; return null; }
+
+  /* ---------- frame ---------- */
+  function frame(current, content) {
+    var bar = h('header', { class: 'bar' },
+      h('a', { class: 'name', href: '#/' }, 'Cookbook'),
+      h('a', { href: '#/', 'aria-current': current === 'recipes' ? 'page' : null }, 'Recipes'),
+      h('a', { href: '#/costs', 'aria-current': current === 'costs' ? 'page' : null }, 'Ingredient costs'),
+      h('a', { href: '#/new' }, 'Add a recipe'),
+      S.data && S.data.sheetUrl ? h('a', { href: S.data.sheetUrl, target: '_blank', rel: 'noopener' }, 'Open the sheet') : null,
+      h('button', { class: 'link', type: 'button', onclick: function () { signOut(); } }, 'Sign out'));
+    app.replaceChildren(bar, h('main', {}, content));
+    window.scrollTo(0, 0);
+  }
+  function busy(on) { app.classList.toggle('busy', !!on); }
+
+  /* ---------- sign in ---------- */
+  function viewSetup() {
+    app.replaceChildren(h('main', { class: 'setup' }, h('h1', {}, 'Cookbook'),
+      h('p', {}, 'The site is live, but it is not connected to the Cookbook sheet yet.'),
+      h('ol', {},
+        h('li', {}, 'Open the Cookbook Google Sheet, then Extensions, Apps Script. Paste in apps-script/Code.gs from the repository.'),
+        h('li', {}, 'In Project settings, add a script property named COOKBOOK_PASSWORD with the password you want.'),
+        h('li', {}, 'Deploy as a web app: execute as you, access for anyone. Copy the URL ending in /exec.'),
+        h('li', {}, 'Put that URL in config.js in the repository and commit.'))));
+  }
+  function viewLogin(message) {
+    var pw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Password' });
+    var msg = h('p', { class: 'msg warn', role: 'alert' }, message || '');
+    var btn = h('button', { class: 'btn primary', type: 'submit' }, 'Sign in');
+    var form = h('form', { class: 'login', onsubmit: function (e) {
+      e.preventDefault(); btn.disabled = true; msg.textContent = '';
+      call('login', { password: pw.value }).then(function (j) {
+        S.token = j.token; try { localStorage.setItem('cb_token', j.token); } catch (e2) {}
+        return load();
+      }).catch(function (err) { msg.textContent = err.message; btn.disabled = false; pw.select(); });
+    } }, h('h1', {}, 'Cookbook'), h('p', { class: 'sub' }, 'Recipes, scaling and costs for the kitchen.'), pw, btn, msg);
+    app.replaceChildren(form); pw.focus();
+  }
+  function load() {
+    app.replaceChildren(h('p', { class: 'wait' }, 'Opening the cookbook…'));
+    return call('load').then(function (j) { shape(j.data); render(); });
+  }
+
+  /* ---------- recipe list ---------- */
+  function viewList() {
+    var f = S.filter;
+    var list = h('ul', { class: 'ledger' }), count = h('p', { class: 'count' });
+    function opt(sel, values, label, cur) {
+      sel.appendChild(h('option', { value: '' }, label));
+      values.forEach(function (v) { var o = h('option', { value: v }, v); if (v === cur) o.selected = true; sel.appendChild(o); });
+      return sel;
+    }
+    var q = h('input', { type: 'search', placeholder: 'Search dishes, cooks, ingredients, tags', value: f.q, 'aria-label': 'Search recipes', oninput: function () { f.q = q.value; fill(); } });
+    var menu = h('input', { type: 'checkbox', checked: f.menu, onchange: function () { f.menu = menu.checked; fill(); } });
+    var course = opt(h('select', { 'aria-label': 'Course', onchange: function () { f.course = course.value; fill(); } }), uniq([].concat.apply([], S.recipes.map(function (r) { return tagsOf(r['Course']); }))), 'Any course', f.course);
+    var diet = opt(h('select', { 'aria-label': 'Diet', onchange: function () { f.diet = diet.value; fill(); } }), uniq([].concat.apply([], S.recipes.map(function (r) { return tagsOf(r['Diet']); }))), 'Any diet', f.diet);
+    var source = opt(h('select', { 'aria-label': 'Source', onchange: function () { f.source = source.value; fill(); } }), uniq(S.recipes.map(function (r) { return String(r['Source'] || ''); })), 'Any source', f.source);
+    function fill() {
+      var words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+      var rows = S.recipes.filter(function (r) {
+        if (f.menu && String(r['On the menu']).toLowerCase() !== 'yes') return false;
+        if (f.course && tagsOf(r['Course']).indexOf(f.course) < 0) return false;
+        if (f.diet && tagsOf(r['Diet']).indexOf(f.diet) < 0) return false;
+        if (f.source && String(r['Source']) !== f.source) return false;
+        return words.every(function (w) { return r._hay.indexOf(w) >= 0; });
+      }).sort(function (a, b) { return String(a['Dish']).localeCompare(String(b['Dish'])); });
+      count.textContent = rows.length + ' of ' + S.recipes.length + ' recipes';
+      list.replaceChildren.apply(list, rows.map(function (r) {
+        var money = r._per != null
+          ? h('span', { class: 'money' }, eur(r._per), h('small', {}, 'per ' + String(r['Yield unit'] || 'portion').replace(/s$/, '')))
+          : h('span', { class: 'money' }, h('small', {}, r._cost != null ? eur(r._cost) + ' a batch' : 'costs missing'));
+        return h('li', {},
+          h('span', {}, h('a', { class: 'dish', href: '#/r/' + encodeURIComponent(r['Recipe ID']) }, r['Dish']), String(r['On the menu']).toLowerCase() === 'yes' ? h('span', { class: 'stamp' }, 'on the menu') : null),
+          h('span', { class: 'meta' }, [r['Course'], r['Cook / author'] || r['Source'], r['Diet']].filter(Boolean).join(', ')),
+          money);
+      }));
+      if (!rows.length) list.appendChild(h('li', {}, h('span', { class: 'meta' }, 'No recipe matches. Clear a filter or add the recipe.')));
+    }
+    frame('recipes', [h('div', { class: 'row filters' }, q, h('label', {}, menu, ' On the menu'), course, diet, source), count, list]);
+    fill();
+  }
+
+  /* ---------- one recipe ---------- */
+  var STATUS = { 'no cost': 'no price yet', 'unit not costable': 'unit needs a conversion', 'unit mismatch': 'recipe unit and buy unit differ' };
+  function viewRecipe(id) {
+    var r = recipe(id);
+    if (!r) { frame('recipes', [h('h1', {}, 'That recipe is not in the cookbook'), h('p', {}, h('a', { href: '#/' }, 'Back to all recipes'))]); return; }
+    var ings = S.ingBy[id] || [], steps = S.stepBy[id] || [];
+    var baseYield = num(r['Yield']), factor = 1;
+    var yieldIn = h('input', { type: 'number', min: '0', step: 'any', class: 'fill', 'aria-label': 'Yield wanted', value: baseYield == null ? '' : baseYield });
+    var times = h('span', {});
+    var rows = ings.map(function (x) {
+      var base = num(x['Quantity']), line = num(x['Line cost']);
+      var input = base == null ? null : h('input', { type: 'number', min: '0', step: 'any', class: 'qty', 'aria-label': 'Quantity of ' + x['Ingredient'], value: base });
+      var cost = h('td', { class: 'n' });
+      if (input) input.addEventListener('change', function () { var v = num(input.value); if (v != null && base > 0) setFactor(v / base, input); });
+      return { x: x, base: base, line: line, input: input, cost: cost };
+    });
+    var receipt = h('section', { class: 'receipt' });
+    function setFactor(f, from) {
+      factor = f > 0 ? f : 1;
+      rows.forEach(function (row) {
+        if (row.input && row.input !== from) row.input.value = fmt(row.base * factor, 3).replace(/,/g, '');
+        row.cost.textContent = row.line != null ? eur(row.line * factor) : (STATUS[row.x['Cost status']] || '');
+        row.cost.className = 'n' + (row.line == null && STATUS[row.x['Cost status']] ? ' warn' : '');
+      });
+      if (baseYield != null && from !== yieldIn) yieldIn.value = fmt(baseYield * factor, 2).replace(/,/g, '');
+      times.textContent = Math.abs(factor - 1) < 1e-9 ? 'Base recipe' : 'Scaled × ' + fmt(factor, 2);
+      drawReceipt();
+    }
+    yieldIn.addEventListener('change', function () { var v = num(yieldIn.value); if (v != null && baseYield > 0) setFactor(v / baseYield, yieldIn); });
+    function drawReceipt() {
+      var dl = h('dl', {}), kids = [h('h2', {}, 'Costing')];
+      if (r._cost == null) {
+        kids.push(h('p', { class: 'warn' }, String(r['Recipe cost (€)'] || 'Costs missing') + '. No total until every quantified ingredient has a price.'));
+        var miss = ings.filter(function (x) { return STATUS[x['Cost status']]; });
+        if (miss.length) kids.push(h('ul', { class: 'missing' }, miss.map(function (x) { return h('li', {}, x['Ingredient'] + ': ' + STATUS[x['Cost status']]); })));
+      } else {
+        dl.appendChild(h('dt', {}, 'This batch')); dl.appendChild(h('dd', {}, eur(r._cost * factor)));
+        if (r._per != null) {
+          var unit = String(r['Yield unit'] || 'portion').replace(/s$/, '');
+          dl.appendChild(h('dt', { class: 'total' }, 'Cost per ' + unit)); dl.appendChild(h('dd', { class: 'total' }, eur(r._per)));
+          S.settings.gp.forEach(function (g) {
+            dl.appendChild(h('dt', {}, 'Price at ' + pct(g) + ' GP')); dl.appendChild(h('dd', {}, eur(r._per / (1 - g) * (1 + S.settings.iva))));
+          });
+          kids.push(dl);
+          var price = h('input', { type: 'number', min: '0', step: 'any', class: 'fill', 'aria-label': 'Menu price' }), result = h('span', {});
+          price.addEventListener('input', function () {
+            var p = num(price.value); if (!p) { result.textContent = ''; return; }
+            var net = p / (1 + S.settings.iva), g = (net - r._per) / net;
+            result.textContent = ' gives ' + pct(g) + ' GP'; result.className = g >= S.settings.gp[0] ? 'good' : 'warn';
+          });
+          kids.push(h('p', { class: 'check' }, 'Menu price € ', price, result));
+          kids.push(h('p', { class: 'sub' }, S.settings.iva ? 'Prices include IVA at ' + pct(S.settings.iva) + '.' : 'Prices are ex IVA. Set the IVA rate on the Costs tab of the sheet to compare with menu prices.'));
+          if (String(r['Yield basis'] || '').toLowerCase().indexOf('estimate') >= 0) kids.push(h('p', { class: 'sub warn' }, 'The yield is an estimate, so the cost per ' + unit + ' is too.'));
+        } else { kids.push(dl); kids.push(h('p', { class: 'warn' }, 'Add a yield to see the cost per portion.')); }
+        var unq = num(r['Unquantified lines (not costed)']);
+        if (unq) kids.push(h('p', { class: 'sub' }, unq + ' ingredient' + (unq === 1 ? ' has' : 's have') + ' no quantity and ' + (unq === 1 ? 'is' : 'are') + ' not in the total.'));
+      }
+      receipt.replaceChildren.apply(receipt, kids);
+    }
+    var tags = h('dl', { class: 'tags' });
+    [['Course', 'Course'], ['Technique', 'Technique'], ['In-service finish', 'Finish in service'], ['Diet', 'Diet'], ['Contains (allergens)', 'Contains'], ['Pork / alcohol', 'Also'], ['Minutes', 'Minutes']].forEach(function (p) {
+      if (r[p[0]] !== '' && r[p[0]] != null) { tags.appendChild(h('dt', {}, p[1])); tags.appendChild(h('dd', {}, String(r[p[0]]))); }
+    });
+    var del = h('button', { class: 'btn danger', type: 'button' }, 'Delete recipe'), armed = false;
+    del.addEventListener('click', function () {
+      if (!armed) { armed = true; del.textContent = 'Delete ' + r['Dish'] + ' for good?'; return; }
+      busy(true); call('deleteRecipe', { id: id }).then(function (j) { shape(j.data); busy(false); location.hash = '#/'; }).catch(function (e) { busy(false); del.textContent = e.message; });
+    });
+    var link = String(r['Source link'] || '');
+    frame('recipes', [
+      h('p', { class: 'sub' }, h('a', { href: '#/' }, 'All recipes')),
+      h('h1', {}, r['Dish'], String(r['On the menu']).toLowerCase() === 'yes' ? h('span', { class: 'stamp' }, 'on the menu') : null),
+      h('p', { class: 'sub' }, [r['Cook / author'], r['Region'], r['Source']].filter(Boolean).join(', '), /^https:\/\//.test(link) ? [' ', h('a', { href: link, target: '_blank', rel: 'noopener' }, 'Original recipe')] : null),
+      tags,
+      r['House notes'] ? h('p', { class: 'note' }, String(r['House notes'])) : null,
+      h('div', { class: 'row actions' }, h('a', { class: 'btn', href: '#/r/' + encodeURIComponent(id) + '/edit' }, 'Edit recipe'), h('button', { class: 'btn', type: 'button', onclick: function () { window.print(); } }, 'Print'), del),
+      h('div', { class: 'cols' },
+        h('section', {}, h('h2', {}, 'Ingredients'),
+          h('p', { class: 'scale row' }, baseYield != null ? ['Makes ', yieldIn, ' ' + String(r['Yield unit'] || '')] : 'No yield set.', times, h('button', { class: 'btn small', type: 'button', onclick: function () { setFactor(1); } }, 'Back to base')),
+          h('p', { class: 'sub' }, 'Change the yield or any yellow quantity and the rest follows.'),
+          ings.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Ingredient'), h('th', { class: 'n' }, 'Quantity'), h('th', {}, 'Unit'), h('th', { class: 'n' }, 'Cost'))),
+            h('tbody', {}, rows.map(function (row) {
+              return h('tr', {}, h('td', {}, row.x['Ingredient'], row.x['Note'] ? h('small', {}, String(row.x['Note'])) : null), h('td', { class: 'n' }, row.input || ''), h('td', {}, String(row.x['Unit'] || '')), row.cost);
+            }))) : h('p', { class: 'msg' }, 'No ingredients yet. Edit the recipe to add them.'),
+          receipt),
+        h('section', {}, h('h2', {}, 'Method'),
+          steps.length ? h('ol', { class: 'steps' }, steps.map(function (s) { return h('li', {}, s['Title'] ? h('b', {}, String(s['Title'])) : null, String(s['Method'] || '')); })) : h('p', { class: 'msg' }, 'No method yet. Edit the recipe to add it.')))
+    ]);
+    setFactor(1);
+  }
+
+  /* ---------- edit a recipe ---------- */
+  function datalist(id, values) { return h('datalist', { id: id }, values.map(function (v) { return h('option', { value: v }); })); }
+  function viewEdit(id) {
+    var r = id ? recipe(id) : null;
+    if (id && !r) { location.hash = '#/'; return; }
+    r = r || { 'On the menu': 'no', 'Yield unit': 'portions', 'Source': '' };
+    var fields = {};
+    function field(name, label, type, hint) {
+      var inp = h('input', { type: type || 'text', value: r[name] == null ? '' : r[name], step: type === 'number' ? 'any' : null, placeholder: hint || null, list: LISTS[name] || null });
+      fields[name] = inp; return h('div', {}, h('label', {}, label, inp));
+    }
+    var allIng = [].concat.apply([], Object.keys(S.ingBy).map(function (k) { return S.ingBy[k]; }));
+    var LISTS = { 'Source': 'dl-source', 'Yield unit': 'dl-yunit' };
+    var menu = h('input', { type: 'checkbox', checked: String(r['On the menu']).toLowerCase() === 'yes' });
+    function editorRow(cells, body) {
+      var tr = h('tr', {}, cells.map(function (c) { return h('td', {}, c); }), h('td', { class: 'tools' },
+        h('button', { class: 'btn small', type: 'button', title: 'Move up', 'aria-label': 'Move up', onclick: function () { if (tr.previousElementSibling) body.insertBefore(tr, tr.previousElementSibling); } }, '↑'), ' ',
+        h('button', { class: 'btn small', type: 'button', title: 'Move down', 'aria-label': 'Move down', onclick: function () { if (tr.nextElementSibling) body.insertBefore(tr.nextElementSibling, tr); } }, '↓'), ' ',
+        h('button', { class: 'btn small danger', type: 'button', title: 'Remove', 'aria-label': 'Remove', onclick: function () { tr.remove(); } }, '✕')));
+      body.appendChild(tr); return tr;
+    }
+    var ingBody = h('tbody', {}), stepBody = h('tbody', {});
+    function addIng(x) {
+      x = x || {};
+      editorRow([h('input', { type: 'text', value: x['Ingredient'] || '', list: 'dl-ing', 'aria-label': 'Ingredient' }), h('input', { type: 'number', step: 'any', min: '0', value: x['Quantity'] == null ? '' : x['Quantity'], 'aria-label': 'Quantity' }),
+        h('input', { type: 'text', value: x['Unit'] || '', list: 'dl-unit', 'aria-label': 'Unit' }), h('input', { type: 'text', value: x['Note'] || '', 'aria-label': 'Note' })], ingBody);
+    }
+    function addStep(s) {
+      s = s || {};
+      editorRow([h('input', { type: 'text', value: s['Title'] || '', 'aria-label': 'Step title' }), h('textarea', { 'aria-label': 'Step method' }, String(s['Method'] || ''))], stepBody);
+    }
+    (id ? (S.ingBy[id] || []) : []).forEach(addIng); (id ? (S.stepBy[id] || []) : []).forEach(addStep);
+    if (!id) { addIng(); addIng(); addIng(); addStep(); }
+    var msg = h('p', { class: 'msg warn', role: 'alert' });
+    var save = h('button', { class: 'btn primary', type: 'submit' }, 'Save recipe');
+    var form = h('form', { class: 'edit', onsubmit: function (e) {
+      e.preventDefault(); msg.textContent = '';
+      var out = { 'On the menu': menu.checked ? 'yes' : 'no' };
+      Object.keys(fields).forEach(function (k) { out[k] = fields[k].value; });
+      if (!String(out['Dish']).trim()) { msg.textContent = 'Give the recipe a name before saving.'; fields['Dish'].focus(); return; }
+      var ingredients = [].map.call(ingBody.children, function (tr) { var i = tr.querySelectorAll('input'); return { name: i[0].value, qty: i[1].value, unit: i[2].value, note: i[3].value }; });
+      var steps = [].map.call(stepBody.children, function (tr) { return { title: tr.querySelector('input').value, text: tr.querySelector('textarea').value }; });
+      busy(true); save.disabled = true;
+      call('saveRecipe', { recipe: { id: id || '', fields: out, ingredients: ingredients, steps: steps } }).then(function (j) {
+        shape(j.data); busy(false); location.hash = '#/r/' + encodeURIComponent(j.id);
+      }).catch(function (err) { busy(false); save.disabled = false; msg.textContent = err.message; });
+    } },
+      h('p', { class: 'sub' }, h('a', { href: id ? '#/r/' + encodeURIComponent(id) : '#/' }, id ? 'Back to the recipe' : 'All recipes')),
+      h('h1', {}, id ? 'Edit ' + r['Dish'] : 'Add a recipe'),
+      h('div', { class: 'grid' }, field('Dish', 'Name'), field('Source', 'Source', 'text', 'O Palmeiral, a friend, a book'), field('Cook / author', 'Cook or author'), field('Region', 'Region'),
+        field('Minutes', 'Minutes', 'number'), field('Yield', 'Yield', 'number'), field('Yield unit', 'Yield unit', 'text', 'portions, pieces, slices'), field('Yield basis', 'Where the yield comes from', 'text', 'estimate, or kitchen-tested')),
+      h('label', {}, menu, ' On the menu'),
+      h('div', { class: 'grid' }, field('Course', 'Course', 'text', 'Primo; Secondo'), field('Technique', 'Technique', 'text', 'baked; pan-fried'), field('In-service finish', 'Finish in service', 'text', 'oven, stovetop, chilled'),
+        field('Diet', 'Diet', 'text', 'vegetarian; gluten-free'), field('Contains (allergens)', 'Contains (allergens)', 'text', 'gluten, egg, milk'), field('Pork / alcohol', 'Pork or alcohol')),
+      h('p', { class: 'sub' }, 'Separate several tags with a semicolon.'),
+      field('House notes', 'House notes'),
+      h('h2', {}, 'Ingredients'),
+      h('table', { class: 'editor' }, h('thead', {}, h('tr', {}, h('th', {}, 'Ingredient'), h('th', {}, 'Quantity'), h('th', {}, 'Unit'), h('th', {}, 'Note'), h('th', {}))), ingBody),
+      h('p', {}, h('button', { class: 'btn small', type: 'button', onclick: function () { addIng(); } }, 'Add an ingredient')),
+      h('p', { class: 'sub' }, 'Use g, kg, ml or L where you can: those cost without a conversion. Leave the quantity empty for "to taste".'),
+      h('h2', {}, 'Method'),
+      h('table', { class: 'editor' }, h('thead', {}, h('tr', {}, h('th', {}, 'Step title'), h('th', {}, 'What to do'), h('th', {}))), stepBody),
+      h('p', {}, h('button', { class: 'btn small', type: 'button', onclick: function () { addStep(); } }, 'Add a step')),
+      h('div', { class: 'row' }, save, msg),
+      datalist('dl-ing', uniq(allIng.map(function (x) { return String(x['Ingredient'] || ''); }))),
+      datalist('dl-unit', uniq(allIng.map(function (x) { return String(x['Unit'] || ''); }))),
+      datalist('dl-source', uniq(S.recipes.map(function (x) { return String(x['Source'] || ''); }))),
+      datalist('dl-yunit', ['portions', 'pieces', 'slices']));
+    frame('recipes', form);
+  }
+
+  /* ---------- ingredient costs ---------- */
+  function viewCosts() {
+    var known = {}; S.costs.forEach(function (c) { known[c.item.toLowerCase()] = 1; });
+    var allIng = [].concat.apply([], Object.keys(S.ingBy).map(function (k) { return S.ingBy[k]; }));
+    var orphan = uniq(allIng.map(function (x) { return String(x['Cost item'] || ''); }).filter(function (n) { return n && !known[n.toLowerCase()]; }));
+    var q = h('input', { type: 'search', placeholder: 'Search ingredients or suppliers', 'aria-label': 'Search costs', oninput: fill });
+    var only = h('input', { type: 'checkbox', onchange: fill });
+    var body = h('tbody', {}), count = h('p', { class: 'count' }), msg = h('p', { class: 'msg warn', role: 'alert' });
+    function unitSel(v) { var s = h('select', { 'aria-label': 'Buy unit' }); ['', 'kg', 'L', 'each'].forEach(function (u) { var o = h('option', { value: u }, u || 'none'); if (u === v) o.selected = true; s.appendChild(o); }); return s; }
+    function row(c, isNew) {
+      var name = isNew ? h('input', { type: 'text', list: 'dl-orphan', placeholder: 'New ingredient', 'aria-label': 'Ingredient' }) : null;
+      var unit = unitSel(c.unit), cost = h('input', { type: 'number', step: 'any', min: '0', class: 'fill', value: c.cost == null ? '' : c.cost, 'aria-label': 'Cost per buy unit' });
+      var sup = h('input', { type: 'text', value: c.supplier, 'aria-label': 'Supplier' }), date = h('input', { type: 'date', value: /^\d{4}-\d\d-\d\d$/.test(c.date) ? c.date : '', 'aria-label': 'Invoice date' }), notes = h('input', { type: 'text', value: c.notes, 'aria-label': 'Notes' });
+      var save = h('button', { class: 'btn small', type: 'button', disabled: !isNew }, isNew ? 'Add' : 'Save');
+      [unit, cost, sup, date, notes].forEach(function (el) { el.addEventListener('input', function () { save.disabled = false; }); });
+      save.addEventListener('click', function () {
+        var item = isNew ? name.value.trim() : c.item; msg.textContent = '';
+        if (!item) { msg.textContent = 'Name the ingredient first.'; return; }
+        busy(true);
+        call('saveCost', { cost: { item: item, unit: unit.value, cost: cost.value, supplier: sup.value, date: date.value, notes: notes.value } })
+          .then(function (j) { shape(j.data); busy(false); viewCosts(); }).catch(function (e) { busy(false); msg.textContent = e.message; });
+      });
+      return h('tr', {}, h('td', {}, isNew ? name : c.item, !isNew && c.lines ? h('small', {}, c.lines + ' recipe line' + (c.lines === 1 ? '' : 's')) : null), h('td', {}, unit), h('td', { class: 'n' }, cost), h('td', {}, sup), h('td', {}, date), h('td', {}, notes), h('td', {}, save));
+    }
+    function fill() {
+      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var rows = S.costs.filter(function (c) {
+        if (only.checked && c.cost != null) return false;
+        var hay = (c.item + ' ' + c.supplier + ' ' + c.notes).toLowerCase();
+        return words.every(function (w) { return hay.indexOf(w) >= 0; });
+      });
+      var priced = S.costs.filter(function (c) { return c.cost != null; }).length;
+      count.textContent = rows.length + ' shown. ' + priced + ' of ' + S.costs.length + ' ingredients have a price.';
+      body.replaceChildren.apply(body, [row({ item: '', unit: 'kg', cost: null, supplier: '', date: '', notes: '' }, true)].concat(rows.map(function (c) { return row(c, false); })));
+    }
+    frame('costs', [h('h1', {}, 'Ingredient costs'),
+      h('p', { class: 'sub' }, 'Cost per buy unit, ex IVA. A recipe totals only when every quantified ingredient has a price here.'),
+      orphan.length ? h('p', { class: 'note' }, orphan.length + ' ingredient' + (orphan.length === 1 ? '' : 's') + ' used in recipes ' + (orphan.length === 1 ? 'has' : 'have') + ' no row here yet: ' + orphan.slice(0, 12).join(', ') + (orphan.length > 12 ? ' and more' : '') + '. Add them with the first row of the table.') : null,
+      h('div', { class: 'row filters' }, q, h('label', {}, only, ' No price yet')), count, msg,
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Ingredient'), h('th', {}, 'Buy unit'), h('th', { class: 'n' }, '€ per unit'), h('th', {}, 'Supplier'), h('th', {}, 'Invoice date'), h('th', {}, 'Notes'), h('th', {}))), body),
+      h('p', { class: 'sub' }, 'Unit conversions and merged ingredient names are kept on the Conversions and Names tabs of the sheet.'),
+      datalist('dl-orphan', orphan)]);
+    fill();
+  }
+
+  /* ---------- routing ---------- */
+  function render() {
+    if (!API) { viewSetup(); return; }
+    if (!S.token) { viewLogin(); return; }
+    if (!S.data) { load().catch(function (e) { if (S.token) app.replaceChildren(h('main', {}, h('h1', {}, 'The cookbook did not open'), h('p', { class: 'warn' }, e.message), h('p', {}, h('button', { class: 'btn', type: 'button', onclick: render }, 'Try again')))); }); return; }
+    var parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+    if (parts[0] === 'costs') viewCosts();
+    else if (parts[0] === 'new') viewEdit(null);
+    else if (parts[0] === 'r' && parts[1] && parts[2] === 'edit') viewEdit(parts[1]);
+    else if (parts[0] === 'r' && parts[1]) viewRecipe(parts[1]);
+    else viewList();
+  }
+  window.addEventListener('hashchange', render);
+  render();
+})();
