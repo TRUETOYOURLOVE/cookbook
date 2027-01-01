@@ -220,9 +220,10 @@
       }).sort(function (a, b) { return String(a._name).localeCompare(String(b._name), loc()); });
       count.textContent = F('{0} of {1} recipes', rows.length, S.recipes.length);
       list.replaceChildren.apply(list, rows.map(function (r) {
-        var money = r._per != null
-          ? h('span', { class: 'money' }, eur(r._per), h('small', {}, F('per {0}', one(r))))
-          : h('span', { class: 'money' }, h('small', {}, r._cost != null ? F('{0} a batch', eur(r._cost)) : L('costs missing')));
+        var missing = num(r['Lines missing a cost']);
+        var money = h('a', { class: 'money', href: costsHref(r['Recipe ID']), title: L('See the cost of each ingredient') },
+          r._per != null ? [eur(r._per), h('small', {}, F('per {0}', one(r)))]
+            : h('small', {}, r._cost != null ? F('{0} a batch', eur(r._cost)) : missing === 1 ? L('1 cost missing') : missing > 1 ? F('{0} costs missing', missing) : L('costs missing')));
         return h('li', {},
           h('span', {}, h('a', { class: 'dish', href: '#/r/' + encodeURIComponent(r['Recipe ID']) }, r._name), String(r['On the menu']).toLowerCase() === 'yes' ? h('span', { class: 'stamp' }, L('on the menu')) : null),
           h('span', { class: 'meta' }, [trTags(r['Course']), r['Cook / author'] || r['Source'], trTags(r['Diet'])].filter(Boolean).join(', ')),
@@ -246,17 +247,18 @@
     var rows = ings.map(function (x) {
       var base = num(x['Quantity']), line = num(x['Line cost']);
       var input = base == null ? null : h('input', { type: 'number', min: '0', step: 'any', class: 'qty', 'aria-label': F('Quantity of {0}', tr(x['Ingredient'])), value: base });
-      var cost = h('td', { class: 'n' });
+      var flag = line == null && STATUS[x['Cost status']];
+      var link = line != null || flag ? h('a', { href: costsHref(id, x), title: L('See the cost of each ingredient') }) : null;
+      var cost = h('td', { class: 'n' + (flag ? ' warn' : '') }, link);
       if (input) input.addEventListener('change', function () { var v = num(input.value); if (v != null && base > 0) setFactor(v / base, input); });
-      return { x: x, base: base, line: line, input: input, cost: cost };
+      return { x: x, base: base, line: line, input: input, cost: cost, link: link };
     });
     var receipt = h('section', { class: 'receipt' });
     function setFactor(f, from) {
       factor = f > 0 ? f : 1;
       rows.forEach(function (row) {
         if (row.input && row.input !== from) row.input.value = plain(row.base * factor, 3);
-        row.cost.textContent = row.line != null ? eur(row.line * factor) : L(STATUS[row.x['Cost status']] || '');
-        row.cost.className = 'n' + (row.line == null && STATUS[row.x['Cost status']] ? ' warn' : '');
+        if (row.link) row.link.textContent = row.line != null ? eur(row.line * factor) : L(STATUS[row.x['Cost status']] || '');
       });
       if (baseYield != null && from !== yieldIn) yieldIn.value = plain(baseYield * factor, 2);
       times.textContent = Math.abs(factor - 1) < 1e-9 ? L('Base recipe') : F('Scaled × {0}', fmt(factor, 2));
@@ -268,7 +270,7 @@
       if (r._cost == null) {
         kids.push(h('p', { class: 'warn' }, costsMissing(r['Recipe cost (€)']) + '. ' + L('No total until every quantified ingredient has a price.')));
         var miss = ings.filter(function (x) { return STATUS[x['Cost status']]; });
-        if (miss.length) kids.push(h('ul', { class: 'missing' }, miss.map(function (x) { return h('li', {}, tr(x['Ingredient']) + ': ' + L(STATUS[x['Cost status']])); })));
+        if (miss.length) kids.push(h('ul', { class: 'missing' }, miss.map(function (x) { return h('li', {}, h('a', { href: costsHref(id, x) }, tr(x['Ingredient'])), ': ' + L(STATUS[x['Cost status']])); })));
       } else {
         dl.appendChild(h('dt', {}, L('This batch'))); dl.appendChild(h('dd', {}, eur(r._cost * factor)));
         if (r._per != null) {
@@ -291,6 +293,7 @@
         var unq = num(r['Unquantified lines (not costed)']);
         if (unq) kids.push(h('p', { class: 'sub' }, unq === 1 ? L('1 ingredient has no quantity and is not in the total.') : F('{0} ingredients have no quantity and are not in the total.', unq)));
       }
+      kids.push(h('p', { class: 'more' }, h('a', { href: costsHref(id) }, L('See and fill in the costs'))));
       receipt.replaceChildren.apply(receipt, kids);
     }
     var tags = h('dl', { class: 'tags' });
@@ -314,7 +317,7 @@
         h('section', {}, h('h2', {}, L('Ingredients')),
           h('p', { class: 'scale row' }, baseYield != null ? [L('Makes') + ' ', yieldIn, ' ' + tr(r['Yield unit'])] : L('No yield set.'), times, h('button', { class: 'btn small', type: 'button', onclick: function () { setFactor(1); } }, L('Back to base'))),
           h('p', { class: 'sub' }, L('Change the yield or any yellow quantity and the rest follows.')),
-          ings.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', { class: 'n' }, L('Quantity')), h('th', {}, L('Unit')), h('th', { class: 'n' }, L('Cost')))),
+          ings.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', { class: 'n' }, L('Quantity')), h('th', {}, L('Unit')), h('th', { class: 'n' }, h('a', { href: costsHref(id), title: L('See the cost of each ingredient') }, L('Cost'))))),
             h('tbody', {}, rows.map(function (row) {
               return h('tr', {}, h('td', {}, tr(row.x['Ingredient']), row.x['Note'] ? h('small', {}, tr(row.x['Note'])) : null), h('td', { class: 'n' }, row.input || ''), h('td', {}, tr(row.x['Unit'])), row.cost);
             }))) : h('p', { class: 'msg' }, L('No ingredients yet. Edit the recipe to add them.')),
@@ -397,6 +400,88 @@
     frame('recipes', form);
   }
 
+  /* ---------- the cost of each ingredient in one recipe ---------- */
+  function costsHref(id, x) { return '#/r/' + encodeURIComponent(id) + '/costs' + (x ? '/' + encodeURIComponent(x['Order']) : ''); }
+  // The row on the Costs tab that a cost item name points at, if there is one.
+  function costRow(name) {
+    var k = String(name || '').trim().toLowerCase(); if (!k) return null;
+    for (var i = 0; i < S.costs.length; i++) if (S.costs[i].item.trim().toLowerCase() === k) return S.costs[i];
+    return null;
+  }
+  function unitWord(u) { return u === 'each' ? L('each') : u; }
+  function unitSel(v) { var s = h('select', { 'aria-label': L('Buy unit') }); ['', 'kg', 'L', 'each'].forEach(function (u) { var o = h('option', { value: u }, L(u || 'none')); if (u === v) o.selected = true; s.appendChild(o); }); return s; }
+  function viewRecipeCosts(id, focus) {
+    if (!recipe(id)) { frame('recipes', [h('h1', {}, L('That recipe is not in the cookbook')), h('p', {}, h('a', { href: '#/' }, L('Back to all recipes')))]); return; }
+    var draft = {}; // what has been typed and not saved, by cost item, so that saving one line does not wipe the others
+    var body = h('tbody', {}), foot = h('tfoot', {}), summary = h('p', { class: 'count' }), msg = h('p', { class: 'msg', role: 'status' });
+    function say(text, bad) { msg.textContent = text; msg.className = 'msg ' + (bad ? 'warn' : 'good'); }
+    // go.order: the line to land on when the view opens. go.after: the line just saved, so the next one with no price gets the cursor.
+    function draw(go) {
+      var r = recipe(id), ings = S.ingBy[id] || [], seen = {}, target = null, total = 0, costed = 0, quantified = 0;
+      var trs = ings.map(function (x, i) {
+        var item = String(x['Cost item'] || '').trim(), key = item.toLowerCase(), c = costRow(item);
+        var status = String(x['Cost status'] || ''), line = num(x['Line cost']), need = String(x['Costing unit'] || '');
+        var qty = num(x['Quantity']), cq = num(x['Costing qty']);
+        if (status && status !== 'unquantified') quantified++;
+        if (line != null) { costed++; total += line; }
+        var why = line != null ? '' : status === 'unquantified' ? L('no quantity: not in the total')
+          : status === 'unit mismatch' && c ? F('priced per {0}, measured here in {1}: needs a conversion', unitWord(c.unit), unitWord(need))
+          : status === 'unit not costable' ? F('the unit "{0}" needs a conversion', tr(x['Unit']))
+          : status === 'no cost' && c && c.unit && need && c.unit !== need ? F('no price yet; listed per {0}, measured here in {1}', unitWord(c.unit), unitWord(need))
+          : L(STATUS[status] || '');
+        var cells = [
+          h('td', {}, tr(x['Ingredient']), x['Note'] ? h('small', {}, tr(x['Note'])) : null),
+          h('td', { class: 'n' }, qty == null ? '' : fmt(qty) + ' ' + tr(x['Unit']), cq != null && need && cq !== qty ? h('small', {}, '= ' + fmt(cq, 3) + ' ' + unitWord(need)) : null),
+          h('td', {}, tr(item), h('small', {}, c ? [c.supplier, c.date].filter(Boolean).join(', ') : L('not in the costs list yet')))
+        ];
+        var figure = h('td', { class: 'n' + (line == null && why ? ' warn' : '') }, line != null ? eur(line) : why);
+        if (!key || seen[key]) { // the same cost item further up this recipe: its price is typed there
+          cells.push(h('td', {}, c && c.unit ? unitWord(c.unit) : ''), h('td', { class: 'n' }, c && c.cost != null ? eur(c.cost) : ''), figure, h('td', {}, key ? h('small', {}, L('priced above')) : null));
+          return h('tr', {}, cells);
+        }
+        seen[key] = 1;
+        var d = draft[key];
+        var unit = unitSel(d ? d.unit : c && c.unit ? c.unit : need);
+        var price = h('input', { type: 'number', step: 'any', min: '0', class: 'fill', value: d ? d.cost : c && c.cost != null ? c.cost : '', 'aria-label': F('Price of {0}', tr(item)) });
+        var save = h('button', { class: 'btn small', type: 'button', disabled: !d }, L('Save'));
+        function typed() { draft[key] = { unit: unit.value, cost: price.value }; save.disabled = false; }
+        function send() {
+          var p = String(price.value).trim(), u = unit.value;
+          if (p === '' && !(c && c.cost != null)) { say(L('Enter a price first.'), true); price.focus(); return; }
+          if (p !== '' && !u) { say(L('Choose a buy unit: kg, L or each.'), true); unit.focus(); return; }
+          busy(true);
+          // Supplier, date and notes go back as they are: the script rewrites the whole cost row.
+          call('saveCost', { cost: { item: c ? c.item : item, unit: u, cost: p, supplier: c ? c.supplier : '', date: c ? c.date : '', notes: c ? c.notes : '' } })
+            .then(function (j) { delete draft[key]; shape(j.data); busy(false); draw({ after: i }); say(F('Saved: {0}.', tr(item))); })
+            .catch(function (e) { busy(false); say(e.message, true); });
+        }
+        unit.addEventListener('input', typed); price.addEventListener('input', typed); save.addEventListener('click', send);
+        price.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+        if (!target && go.order != null && String(x['Order']) === String(go.order)) target = price;
+        if (!target && go.after != null && i > go.after && status === 'no cost') target = price;
+        cells.push(h('td', {}, unit), h('td', { class: 'n' }, price), figure, h('td', {}, save));
+        return h('tr', {}, cells);
+      });
+      body.replaceChildren.apply(body, trs);
+      var left = quantified - costed;
+      var totals = [h('tr', {}, h('td', { colspan: '5' }, !left ? L('This batch') : left === 1 ? L('Costed so far (1 line still without a cost)') : F('Costed so far ({0} lines still without a cost)', left)), h('td', { class: 'n' }, eur(total)), h('td', {}))];
+      if (!left && r._per != null) totals.push(h('tr', {}, h('td', { colspan: '5' }, F('Cost per {0}', one(r))), h('td', { class: 'n' }, eur(r._per)), h('td', {})));
+      foot.replaceChildren.apply(foot, quantified ? totals : []);
+      summary.textContent = !quantified ? L('No line has a quantity yet, so there is nothing to cost.') : !left ? L('Every quantified line has a cost.') : F('{0} of {1} quantified lines have a cost.', costed, quantified);
+      if (target) { target.focus(); if (go.order != null && target.scrollIntoView) target.scrollIntoView({ block: 'center' }); }
+    }
+    frame('recipes', [
+      h('p', { class: 'sub' }, h('a', { href: '#/r/' + encodeURIComponent(id) }, L('Back to the recipe')), ' · ', h('a', { href: '#/' }, L('All recipes'))),
+      h('h1', {}, F('Costs for {0}', recipe(id)._name)),
+      h('p', { class: 'sub' }, L('The cost of each ingredient line. Type a missing price and save it here.')),
+      summary, msg,
+      h('div', { class: 'scroll' }, h('table', { class: 'costs' }, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', { class: 'n' }, L('Quantity')), h('th', {}, L('Costed as')), h('th', {}, L('Buy unit')), h('th', { class: 'n' }, L('€ per unit')), h('th', { class: 'n' }, L('Line cost')), h('th', {}))), body, foot)),
+      h('p', { class: 'sub' }, L('A price saved here goes to the ingredient costs list and applies to every recipe that uses the ingredient. Prices are per buy unit, ex IVA.')),
+      h('p', { class: 'sub' }, L('Units that need a conversion are set on the Conversions tab of the sheet.'))
+    ]);
+    draw({ order: focus });
+  }
+
   /* ---------- ingredient costs ---------- */
   function viewCosts() {
     var known = {}; S.costs.forEach(function (c) { known[c.item.toLowerCase()] = 1; });
@@ -405,7 +490,6 @@
     var q = h('input', { type: 'search', placeholder: L('Search ingredients or suppliers'), 'aria-label': L('Search costs'), oninput: fill });
     var only = h('input', { type: 'checkbox', onchange: fill });
     var body = h('tbody', {}), count = h('p', { class: 'count' }), msg = h('p', { class: 'msg warn', role: 'alert' });
-    function unitSel(v) { var s = h('select', { 'aria-label': L('Buy unit') }); ['', 'kg', 'L', 'each'].forEach(function (u) { var o = h('option', { value: u }, L(u || 'none')); if (u === v) o.selected = true; s.appendChild(o); }); return s; }
     function row(c, isNew) {
       var name = isNew ? h('input', { type: 'text', list: 'dl-orphan', placeholder: L('New ingredient'), 'aria-label': L('Ingredient') }) : null;
       var unit = unitSel(c.unit), cost = h('input', { type: 'number', step: 'any', min: '0', class: 'fill', value: c.cost == null ? '' : c.cost, 'aria-label': L('Cost per buy unit') });
@@ -451,6 +535,7 @@
     if (parts[0] === 'costs') viewCosts();
     else if (parts[0] === 'new') viewEdit(null);
     else if (parts[0] === 'r' && parts[1] && parts[2] === 'edit') viewEdit(parts[1]);
+    else if (parts[0] === 'r' && parts[1] && parts[2] === 'costs') viewRecipeCosts(parts[1], parts[3]);
     else if (parts[0] === 'r' && parts[1]) viewRecipe(parts[1]);
     else viewList();
   }

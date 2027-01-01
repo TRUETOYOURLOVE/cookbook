@@ -33,6 +33,7 @@ The switch in the top bar (English / Português) is remembered on each device.
 
 - Change the password: edit the `COOKBOOK_PASSWORD` script property. Everyone is signed out at once.
 - Update the script later: paste the new `Code.gs`, then Deploy, Manage deployments, edit, Version: New version. The URL stays the same.
+- Click a recipe's cost in the list, or any figure in a recipe's Cost column, to see the cost of each ingredient line. Missing prices can be typed and saved there; they land on the Costs tab and apply to every recipe that uses the ingredient.
 - Recipes and ingredient costs are edited in the dashboard. Unit conversions, merged ingredient names, translations, GP targets and the IVA rate are edited in the sheet.
 - With an older `Code.gs` (one that does not send the Translations tab) the site still works: the interface switches language and the recipe text shows as written.
 

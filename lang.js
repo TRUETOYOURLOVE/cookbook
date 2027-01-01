@@ -148,5 +148,32 @@ window.COOKBOOK_PT = {
   'Add them with the first row of the table.': 'Adicione-os com a primeira linha da tabela.',
   'No price yet': 'Ainda sem preço',
   '€ per unit': '€ por unidade',
-  'Unit conversions, merged ingredient names and translations are kept on the Conversions, Names and Translations tabs of the sheet.': 'As conversões de unidades, os nomes de ingredientes agrupados e as traduções ficam nos separadores Conversions, Names e Translations da folha.'
+  'Unit conversions, merged ingredient names and translations are kept on the Conversions, Names and Translations tabs of the sheet.': 'As conversões de unidades, os nomes de ingredientes agrupados e as traduções ficam nos separadores Conversions, Names e Translations da folha.',
+
+  /* the cost of each ingredient in one recipe */
+  'See the cost of each ingredient': 'Ver o custo de cada ingrediente',
+  'See and fill in the costs': 'Ver e preencher os custos',
+  '1 cost missing': '1 custo em falta',
+  '{0} costs missing': '{0} custos em falta',
+  'Costs for {0}': 'Custos de {0}',
+  'The cost of each ingredient line. Type a missing price and save it here.': 'O custo de cada linha de ingrediente. Escreva um preço em falta e guarde-o aqui.',
+  'Costed as': 'Custeado como',
+  'Line cost': 'Custo da linha',
+  'Price of {0}': 'Preço de {0}',
+  'priced above': 'preço acima',
+  'not in the costs list yet': 'ainda não está na lista de custos',
+  'no quantity: not in the total': 'sem quantidade: não entra no total',
+  'priced per {0}, measured here in {1}: needs a conversion': 'preço por {0}, medido aqui em {1}: precisa de uma conversão',
+  'the unit "{0}" needs a conversion': 'a unidade "{0}" precisa de uma conversão',
+  'no price yet; listed per {0}, measured here in {1}': 'ainda sem preço; listado por {0}, medido aqui em {1}',
+  'Enter a price first.': 'Introduza primeiro um preço.',
+  'Choose a buy unit: kg, L or each.': 'Escolha uma unidade de compra: kg, L ou unidade.',
+  'Saved: {0}.': 'Guardado: {0}.',
+  '{0} of {1} quantified lines have a cost.': '{0} de {1} linhas com quantidade têm custo.',
+  'Every quantified line has a cost.': 'Todas as linhas com quantidade têm custo.',
+  'No line has a quantity yet, so there is nothing to cost.': 'Nenhuma linha tem quantidade, por isso não há nada para custear.',
+  'Costed so far (1 line still without a cost)': 'Custeado até agora (1 linha ainda sem custo)',
+  'Costed so far ({0} lines still without a cost)': 'Custeado até agora ({0} linhas ainda sem custo)',
+  'A price saved here goes to the ingredient costs list and applies to every recipe that uses the ingredient. Prices are per buy unit, ex IVA.': 'Um preço guardado aqui vai para a lista de custos dos ingredientes e aplica-se a todas as receitas que usam o ingrediente. Os preços são por unidade de compra, sem IVA.',
+  'Units that need a conversion are set on the Conversions tab of the sheet.': 'As unidades que precisam de conversão definem-se no separador Conversions da folha.'
 };
