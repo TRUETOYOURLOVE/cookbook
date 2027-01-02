@@ -17,7 +17,7 @@ sources:
   - code: README.md
   - ext: the Cookbook Google Sheet (tabs and formulas read on 2027-01-02)
   - ext: Cloudflare Workers Builds logs for the `cookbook` Worker (read on 2027-01-02)
-verified_at: a5a833b
+verified_at: 5aafd14
 ---
 
 # The sheet, the script and the site
@@ -144,3 +144,10 @@ and redeployed as a new version by hand (README, "Day to day").
 > ⚠️ **A section is a test, not a column.** The seven tiles (`SECTIONS` in `app.js`) read Course for
 > starters, sides, desserts and drinks, and Diet for vegetables, fish and meats. A recipe with
 > neither tag is in no section and shows no drawing; tagging the recipe is the fix.
+
+> ⚠️ **Tags are ticked, not typed, and the list is `VOCAB` in `app.js` plus whatever the sheet
+> already holds.** A new tag is added to `VOCAB` (or typed once into the sheet), with a row on the
+> Translations tab for its Portuguese. A remark in brackets ("sulphites (wine)") is kept with its
+> tag on save but cannot be added from the form. Saving writes tags in list order, so an untouched
+> save can reorder a cell; it never drops a tag. The Yield basis column is no longer in the form:
+> the site neither shows nor writes it.

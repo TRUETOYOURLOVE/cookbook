@@ -80,3 +80,12 @@ Append-only. Newest entries at the bottom.
   "Grated Pecorino" as Pecorino Romano with the note, nothing scrolls sideways, console clean.
   The existing desktop and phone suites pass.
 
+## [2027-01-02] change | editor: tags are tick boxes
+
+- Six tag fields became tick boxes, Yield unit a drop-down, and "Where the yield comes from" left
+  the form. Contains lists the 14 EU allergens; Course gains Snack.
+- [[sheet-script-site]]: one trap added (`VOCAB`, remarks in brackets, tag order).
+- Checked in a local Chrome: all 136 recipes of the test copy opened and saved untouched, and every
+  tag, bracketed remark and yield unit came back (order aside); form checked at 320, 390 and 1280
+  wide in both languages; existing desktop and phone suites pass.
+
