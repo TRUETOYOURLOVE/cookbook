@@ -189,8 +189,12 @@
         S.token = j.token; try { localStorage.setItem('cb_token', j.token); } catch (e2) {}
         return load();
       }).catch(function (err) { msg.textContent = err.message; btn.disabled = false; pw.select(); });
-    } }, h('h1', {}, 'Cookbook'), h('p', { class: 'sub' }, L('Recipes, scaling and costs for the kitchen.')), pw, btn, msg, h('p', { class: 'sub' }, langButton()));
+    } }, h('img', { class: 'cover', src: 'img/cover.png', alt: '', width: 720, height: 661 }), h('h1', {}, 'Cookbook'), h('p', { class: 'sub' }, L('Recipes, scaling and costs for the kitchen.')), pw, btn, msg, h('p', { class: 'sub' }, langButton()));
     app.replaceChildren(form); pw.focus();
+  }
+  // A recipe that is not there: the empty plate, then the way back.
+  function lost() {
+    frame('recipes', [h('div', { class: 'lost' }, h('img', { src: 'img/plate.png', alt: '', width: 720, height: 451 }), h('h1', {}, L('That recipe is not in the cookbook')), h('p', { class: 'back' }, h('a', { href: '#/' }, L('Back to all recipes'))))]);
   }
   function load() {
     app.replaceChildren(h('p', { class: 'wait' }, L('Opening the cookbook…')));
@@ -243,7 +247,7 @@
   var STATUS = { 'no cost': 'no price yet', 'unit not costable': 'unit needs a conversion', 'unit mismatch': 'recipe unit and buy unit differ' };
   function viewRecipe(id) {
     var r = recipe(id);
-    if (!r) { frame('recipes', [h('h1', {}, L('That recipe is not in the cookbook')), h('p', { class: 'back' }, h('a', { href: '#/' }, L('Back to all recipes')))]); return; }
+    if (!r) { lost(); return; }
     var ings = S.ingBy[id] || [], steps = S.stepBy[id] || [];
     var baseYield = num(r['Yield']), factor = 1;
     var yieldIn = h('input', { type: 'number', inputmode: 'decimal', enterkeyhint: 'done', min: '0', step: 'any', class: 'fill', 'aria-label': L('Yield wanted'), value: baseYield == null ? '' : baseYield });
@@ -416,7 +420,7 @@
   function unitWord(u) { return u === 'each' ? L('each') : u; }
   function unitSel(v) { var s = h('select', { 'aria-label': L('Buy unit') }); ['', 'kg', 'L', 'each'].forEach(function (u) { var o = h('option', { value: u }, L(u || 'none')); if (u === v) o.selected = true; s.appendChild(o); }); return s; }
   function viewRecipeCosts(id, focus) {
-    if (!recipe(id)) { frame('recipes', [h('h1', {}, L('That recipe is not in the cookbook')), h('p', { class: 'back' }, h('a', { href: '#/' }, L('Back to all recipes')))]); return; }
+    if (!recipe(id)) { lost(); return; }
     var draft = {}; // what has been typed and not saved, by cost item, so that saving one line does not wipe the others
     var body = h('tbody', {}), foot = h('tfoot', {}), summary = h('p', { class: 'count' }), msg = h('p', { class: 'msg', role: 'status' });
     function say(text, bad) { msg.textContent = text; msg.className = 'msg ' + (bad ? 'warn' : 'good'); if (!bad) fade(msg, text); }

@@ -89,6 +89,12 @@ form.edit input[type=text],form.edit input[type=number],form.edit select{width:1
 .editor.ings th:nth-child(1){width:36%} .editor.ings th:nth-child(2){width:12%} .editor.ings th:nth-child(3){width:16%} .editor.steps th:nth-child(1){width:30%}
 .login{max-width:22rem;margin:12vh auto;padding:1.25rem}
 .login input{width:100%;margin:.6rem 0}
+.cover{display:block;width:100%;max-width:16rem;height:auto;margin:0 auto 1rem}
+.lost{max-width:26rem;margin:6vh auto;text-align:center}
+.lost img{display:block;width:100%;max-width:20rem;height:auto;margin:0 auto .75rem}
+.lost .back{margin-top:.75rem}
+body.nowhere{background:var(--sheet)}
+body.nowhere .lost{padding:1.25rem}
 .msg{font-family:var(--sans);font-size:.85rem;margin:.6rem 0}
 main>.msg{min-height:1.5em}
 .setup ol{font-family:var(--sans);font-size:.9rem}
