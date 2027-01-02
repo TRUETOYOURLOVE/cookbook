@@ -93,7 +93,7 @@
   /* The seven sections of the book, each with its drawing. Drinks, desserts, sides and starters go by course;
      vegetables, fish and meats by what is on the plate. A recipe page shows the first one it fits. */
   var SECTIONS = [
-    { key: 'canapes', label: 'Canapés & snacks', test: function (r) { return /\bAntipasto\b/.test(r['Course']); } },
+    { key: 'canapes', label: 'Canapés & snacks', test: function (r) { return /\b(Antipasto|Snack)\b/.test(r['Course']); } },
     { key: 'sides', label: 'Sides', test: function (r) { return /\bContorno\b/.test(r['Course']); } },
     { key: 'vegetables', label: 'Vegetables', test: function (r) { return /\b(vegetarian|vegan)\b/.test(r['Diet']); } },
     { key: 'fish', label: 'Fish', test: function (r) { return /\bpescatarian\b/.test(r['Diet']); } },
@@ -107,7 +107,33 @@
     return null;
   }
   function sectionArt(sec, cls) { return h('img', { class: cls, src: 'img/sec-' + sec.key + '.png', alt: '' }); }
-  function tagsOf(v) { return String(v || '').split(';').map(function (t) { return t.trim(); }).filter(Boolean); }
+  /* A tag cell holds several tags, separated by ; or , and a tag may carry a remark in brackets:
+     "gluten, sulphites (wine, vinegar), celery? (broth)". tagParts() splits outside the brackets and
+     gives each tag as its standard name (tag) plus the remark as written (rest). */
+  function tagParts(v) {
+    var out = [], depth = 0, cur = '', str = String(v == null ? '' : v), i, ch;
+    for (i = 0; i <= str.length; i++) {
+      ch = str.charAt(i);
+      if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
+      if (i === str.length || ((ch === ';' || ch === ',') && !depth)) {
+        var m = /^\s*([^(?]*?)\s*(\?.*|\(.*)?\s*$/.exec(cur);
+        if (m && m[1]) out.push({ tag: m[1], rest: (m[2] || '').trim() });
+        cur = '';
+      } else cur += ch;
+    }
+    return out;
+  }
+  function tagsOf(v) { return tagParts(v).map(function (t) { return t.tag; }); }
+  // The standard tags for each field. Tags already used in the sheet are offered as well, so nothing is lost.
+  var VOCAB = {
+    'Course': { sep: '; ', tags: ['Snack', 'Antipasto', 'Primo', 'Secondo', 'Contorno', 'Dolce', 'Base', 'Bevanda'] },
+    'Technique': { sep: '; ', tags: ['assembled', 'baked', 'braise/stew', 'chilled set', 'confit', 'deep-fried', 'fresh dough', 'griddled', 'grilled/toasted', 'hot drink', 'pan-fried', 'pasta: boil and toss', 'poached', 'risotto', 'salad/raw', 'sliced cold', 'soup/broth', 'soup/one-pot', 'stovetop confection'] },
+    'In-service finish': { sep: '; ', tags: ['stovetop', 'oven', 'fryer', 'grill', 'room temp', 'chilled'] },
+    'Diet': { sep: '; ', tags: ['vegan', 'vegetarian', 'pescatarian', 'meat', 'gluten-free'] },
+    // the 14 allergens of EU Regulation 1169/2011, in the sheet's own words
+    'Contains (allergens)': { sep: ', ', tags: ['gluten', 'crustaceans', 'egg', 'fish', 'peanuts', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs'] },
+    'Pork / alcohol': { sep: ', ', tags: ['pork', 'alcohol'] }
+  };
   function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } }); return out.sort(function (a, b) { return a.localeCompare(b, loc()); }); }
   // One entry per name whatever its capitals ("Salt" and "salt" are one ingredient); the capitalised spelling wins.
   function uniqNames(list) {
@@ -398,7 +424,26 @@
       fields[name] = inp; return h('div', {}, h('label', {}, L(label), inp));
     }
     var allIng = [].concat.apply([], Object.keys(S.ingBy).map(function (k) { return S.ingBy[k]; }));
-    var LISTS = { 'Source': 'dl-source', 'Yield unit': 'dl-yunit' };
+    // Tick boxes for a tag field. A remark in brackets already on a tag stays with it when the recipe is saved.
+    function ticks(name, label) {
+      var v = VOCAB[name], have = {}, opts = v.tags.slice(), boxes = [];
+      tagParts(r[name]).forEach(function (t) { have[t.tag] = t.rest || ''; });
+      S.recipes.forEach(function (x) { tagsOf(x[name]).forEach(function (t) { if (opts.indexOf(t) < 0) opts.push(t); }); });
+      var set = h('fieldset', { class: 'ticks' }, h('legend', {}, L(label)), opts.map(function (t) {
+        var box = h('input', { type: 'checkbox', checked: Object.prototype.hasOwnProperty.call(have, t) });
+        boxes.push({ tag: t, box: box });
+        return h('label', {}, box, ' ' + tr(t), have[t] ? h('small', {}, ' ' + trTags(have[t])) : null);
+      }));
+      fields[name] = { get value() { return boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.tag + (have[b.tag] ? (have[b.tag].charAt(0) === '?' ? '' : ' ') + have[b.tag] : ''); }).join(v.sep); }, focus: function () { boxes[0].box.focus(); } };
+      return set;
+    }
+    function choice(name, label, options) {
+      var cur = String(r[name] == null ? '' : r[name]), opts = options.slice();
+      if (cur && opts.indexOf(cur) < 0) opts.push(cur);
+      var sel = h('select', {}, h('option', { value: '' }, ''), opts.map(function (o) { var el = h('option', { value: o }, tr(o)); if (o === cur) el.selected = true; return el; }));
+      fields[name] = sel; return h('div', {}, h('label', {}, L(label), sel));
+    }
+    var LISTS = { 'Source': 'dl-source' };
     var menu = h('input', { type: 'checkbox', checked: String(r['On the menu']).toLowerCase() === 'yes' });
     function editorRow(cells, body) {
       var tr = h('tr', {}, cells.map(function (c) { return h('td', {}, c); }), h('td', { class: 'tools' },
@@ -437,11 +482,10 @@
       h('h1', {}, id ? F('Edit {0}', r['Dish']) : L('Add a recipe')),
       h('p', { class: 'sub' }, L('You are editing the text as it is written in the sheet. The other language comes from the Translations tab; text with no entry there shows as written.')),
       h('div', { class: 'grid' }, field('Dish', 'Name'), field('Source', 'Source', 'text', 'O Palmeiral, a friend, a book'), field('Cook / author', 'Cook or author'), field('Region', 'Region'),
-        field('Minutes', 'Minutes', 'number'), field('Yield', 'Yield', 'number'), field('Yield unit', 'Yield unit', 'text', 'portions, pieces, slices'), field('Yield basis', 'Where the yield comes from', 'text', 'estimate, or kitchen-tested')),
+        field('Minutes', 'Minutes', 'number'), field('Yield', 'Yield', 'number'), choice('Yield unit', 'Yield unit', ['portions', 'pieces', 'slices'])),
       h('label', {}, menu, ' ' + L('On the menu')),
-      h('div', { class: 'grid' }, field('Course', 'Course', 'text', 'Primo; Secondo'), field('Technique', 'Technique', 'text', 'baked; pan-fried'), field('In-service finish', 'Finish in service', 'text', 'oven, stovetop, chilled'),
-        field('Diet', 'Diet', 'text', 'vegetarian; gluten-free'), field('Contains (allergens)', 'Contains (allergens)', 'text', 'gluten, egg, milk'), field('Pork / alcohol', 'Pork or alcohol')),
-      h('p', { class: 'sub' }, L('Separate several tags with a semicolon.')),
+      ticks('Course', 'Course'), ticks('Technique', 'Technique'), ticks('In-service finish', 'Finish in service'),
+      ticks('Diet', 'Diet'), ticks('Contains (allergens)', 'Contains (allergens)'), ticks('Pork / alcohol', 'Pork or alcohol'),
       field('House notes', 'House notes'),
       h('h2', {}, L('Ingredients')),
       h('table', { class: 'editor ings' }, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', {}, L('Quantity')), h('th', {}, L('Unit')), h('th', {}, L('Note')), h('th', {}))), ingBody),
@@ -453,8 +497,7 @@
       h('div', { class: 'row' }, save, msg),
       datalist('dl-ing', uniqNames(allIng.map(function (x) { return tr(x['Ingredient']); }))),
       datalist('dl-unit', uniq(allIng.map(function (x) { return String(x['Unit'] || ''); }))),
-      datalist('dl-source', uniq(S.recipes.map(function (x) { return String(x['Source'] || ''); }))),
-      datalist('dl-yunit', ['portions', 'pieces', 'slices']));
+      datalist('dl-source', uniq(S.recipes.map(function (x) { return String(x['Source'] || ''); }))));
     frame('recipes', form);
   }
 

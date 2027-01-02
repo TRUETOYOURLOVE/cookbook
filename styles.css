@@ -94,6 +94,11 @@ ol.steps b{display:block;font-size:.95rem}
 form.edit label{display:block;font-family:var(--sans);font-size:.78rem;color:var(--soft);margin:.5rem 0 .1rem}
 form.edit .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0 1rem}
 form.edit input[type=text],form.edit input[type=number],form.edit select{width:100%}
+form.edit .ticks{border:0;border-top:1px solid var(--rule);margin:.9rem 0 0;padding:.35rem 0 0;display:flex;flex-wrap:wrap;gap:0 1.1rem;min-width:0}
+form.edit .ticks legend{font-family:var(--sans);font-size:.78rem;color:var(--soft);padding:0 .5rem 0 0}
+form.edit .ticks label{display:inline-flex;align-items:center;gap:.4rem;margin:0;min-height:2rem;color:var(--ink);font-size:.85rem;cursor:pointer}
+form.edit .ticks small{color:var(--soft)}
+@media (pointer:coarse){form.edit .ticks label{min-height:2.75rem}form.edit .ticks input{width:1.25rem;height:1.25rem}}
 .editor td{padding:.2rem .2rem} .editor input{width:100%}
 .editor td.tools{white-space:nowrap;width:1%}
 .editor.ings th:nth-child(1){width:36%} .editor.ings th:nth-child(2){width:12%} .editor.ings th:nth-child(3){width:16%} .editor.steps th:nth-child(1){width:30%}
