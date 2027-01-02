@@ -51,3 +51,17 @@ Append-only. Newest entries at the bottom.
   site files and answered 404 for the README, the script, the wiki, `wrangler.jsonc`,
   `.gitignore` and `.git`. The preview opened on the sign-in form.
 
+## [2027-01-02] change | artwork: cover, empty plate, spoon favicon
+
+- Sign-in shows `img/cover.png`; a recipe that is not there shows `img/plate.png`; unknown
+  addresses get the new `404.html` (`not_found_handling: 404-page`), still with status 404.
+  `favicon.ico`, a 192px icon and `apple-touch-icon.png` come from the spoon drawing.
+- [[sheet-script-site]]: two traps added (absolute paths in `404.html`; processed drawings).
+- Checked in a local Chrome with the repo's headers at 320, 390 and 1280 wide, both
+  languages: images load, nothing scrolls sideways, the sign-in button stays on screen,
+  the missing page answers 404 and links back. The existing desktop and phone suites pass.
+  The favicon was checked in a plain page: the suites intercept requests, and Chrome does
+  not load a favicon through an intercepted page.
+- Sheet, same day: the Cook with anana Aubergine Parmigiana removed (one remains); 26
+  name-only rows added for dishes and drinks on menus 2026.9 and 2027.1 with no recipe.
+

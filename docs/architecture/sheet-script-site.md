@@ -10,11 +10,13 @@ sources:
   - code: index.html
   - code: _headers
   - code: wrangler.jsonc
+  - code: 404.html
+  - code: 404.js
   - code: .assetsignore
   - code: README.md
   - ext: the Cookbook Google Sheet (tabs and formulas read on 2027-01-02)
   - ext: Cloudflare Workers Builds logs for the `cookbook` Worker (read on 2027-01-02)
-verified_at: 60e2e98
+verified_at: 4432c46
 ---
 
 # The sheet, the script and the site
@@ -116,3 +118,14 @@ and redeployed as a new version by hand (README, "Day to day").
 > ⚠️ **Number fields take plain numbers.** `fmt()` and `eur()` follow the language, and
 > Portuguese uses a decimal comma, which a number input rejects. Values written into
 > inputs go through `plain()` (`app.js:56`).
+
+> ⚠️ **`404.html` is served at whatever address was asked for, so everything in it is an
+> absolute path.** `"not_found_handling": "404-page"` (`wrangler.jsonc:14`) answers an unknown
+> address with that file and status 404. Write `/styles.css`, `/img/plate.png`, `/lang.js`;
+> a relative path breaks as soon as the address has a folder in it. The page follows the
+> same `_headers` policy as the rest: no inline style, no inline script (`404.js`).
+
+> ⚠️ **The drawings are processed, not the uploads.** `img/cover.png` and `img/plate.png` are
+> the ink lifted off the paper (transparent background, site ink colour, 720px wide); the
+> favicon sizes have their strokes thickened so the spoon survives 16px. Replacing one with
+> a raw scan puts a cream rectangle on the page.
