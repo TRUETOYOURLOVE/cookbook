@@ -7,6 +7,7 @@ sources:
   - code: apps-script/Code.gs
   - code: app.js
   - code: lang.js
+  - code: synonyms.js
   - code: index.html
   - code: _headers
   - code: wrangler.jsonc
@@ -16,7 +17,7 @@ sources:
   - code: README.md
   - ext: the Cookbook Google Sheet (tabs and formulas read on 2027-01-02)
   - ext: Cloudflare Workers Builds logs for the `cookbook` Worker (read on 2027-01-02)
-verified_at: 4432c46
+verified_at: a5a833b
 ---
 
 # The sheet, the script and the site
@@ -129,3 +130,17 @@ and redeployed as a new version by hand (README, "Day to day").
 > the ink lifted off the paper (transparent background, site ink colour, 720px wide); the
 > favicon sizes have their strokes thickened so the spoon survives 16px. Replacing one with
 > a raw scan puts a cream rectangle on the page.
+
+> ⚠️ **One name per ingredient, and the Names tab is what keeps it so.** Column A is a name as
+> someone wrote it, B the ingredient it is, C the note that goes with it ("Grated Pecorino" is
+> Pecorino Romano, note "grated"). The sheet costs by column B; the site reads the same rows for
+> search and, in `tidy()` in `app.js`, to turn a typed other name into the ingredient on save.
+> A new spelling that should not become a new ingredient is one row on that tab, not a code change.
+
+> ⚠️ **`synonyms.js` is keyed by the ingredient exactly as the sheet names it.** Rename an
+> ingredient in the sheet and its entries there stop matching, silently: search simply finds less.
+> Family words ("cheese", "queijo", "herbs") live there too. Search folds case and accents (`fold()`).
+
+> ⚠️ **A section is a test, not a column.** The seven tiles (`SECTIONS` in `app.js`) read Course for
+> starters, sides, desserts and drinks, and Diet for vegetables, fish and meats. A recipe with
+> neither tag is in no section and shows no drawing; tagging the recipe is the fix.

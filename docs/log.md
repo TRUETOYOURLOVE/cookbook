@@ -65,3 +65,18 @@ Append-only. Newest entries at the bottom.
 - Sheet, same day: the Cook with anana Aubergine Parmigiana removed (one remains); 26
   name-only rows added for dishes and drinks on menus 2026.9 and 2027.1 with no recipe.
 
+## [2027-01-02] change | one name per ingredient; sections; synonym search
+
+- Sheet: 346 ingredient names as written became 188 ingredients. Qualifiers moved to the Note
+  column ("optional", "grated", "peeled"...), three combined lines split into their ingredients,
+  Costs rows merged to match, Names rewritten as name, ingredient, note. Every quantity and unit is
+  unchanged; no recipe lost a cost and 15 gained one. Backup tabs "Backup 0102 ..." hold the tabs as
+  they were.
+- Site: section tiles and drawings, search through the Names tab plus `synonyms.js`, accent-blind
+  search, and the editor tidying typed names on save.
+- [[sheet-script-site]]: three traps added (Names tab, `synonyms.js` keys, sections).
+- Checked in a local Chrome at 320, 390, 768 and 1280 wide, both languages: tiles load and filter,
+  synonyms and families find the same recipes as the ingredient's own name, the editor saves
+  "Grated Pecorino" as Pecorino Romano with the note, nothing scrolls sideways, console clean.
+  The existing desktop and phone suites pass.
+
