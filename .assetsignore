@@ -1,0 +1,6 @@
+# The deploy uploads this folder as the public site. These are not part of it.
+docs/
+.claude/
+CLAUDE.md
+README.md
+apps-script/
