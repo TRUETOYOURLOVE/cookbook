@@ -48,6 +48,8 @@ window.COOKBOOK_PT = {
 
   /* one recipe */
   'That recipe is not in the cookbook': 'Essa receita não está no livro',
+  'That page is not in the cookbook': 'Essa página não está no livro',
+  'Back to the cookbook': 'Voltar ao livro de receitas',
   'Back to all recipes': 'Voltar a todas as receitas',
   'All recipes': 'Todas as receitas',
   'Original recipe': 'Receita original',

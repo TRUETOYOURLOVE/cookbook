@@ -9,7 +9,9 @@
     "enabled": true
   },
   "assets": {
-    "directory": "."
+    "directory": ".",
+    // An address with nothing behind it gets 404.html (the empty plate), still with status 404.
+    "not_found_handling": "404-page"
   },
   "previews": {}
 }
