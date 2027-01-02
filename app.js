@@ -2,7 +2,7 @@
   'use strict';
   var API = String(window.COOKBOOK_API || '').trim();
   var app = document.getElementById('app');
-  var S = { token: '', data: null, recipes: [], ingBy: {}, stepBy: {}, costs: [], settings: { gp: [0.7, 0.8, 0.9], iva: 0 }, filter: { q: '', menu: false, course: '', diet: '', source: '' } };
+  var S = { token: '', data: null, recipes: [], ingBy: {}, stepBy: {}, costs: [], settings: { gp: [0.7, 0.8, 0.9], iva: 0 }, filter: { q: '', menu: false, course: '', diet: '', source: '', section: '' }, alias: {}, words: {} };
   try { S.token = localStorage.getItem('cb_token') || ''; } catch (e) { S.token = ''; }
 
   /* ---------- language ---------- */
@@ -88,6 +88,25 @@
   }
   function eur(n) { return n == null ? '' : '€' + n.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function pct(n) { return Math.round(n * 100) + '%'; }
+  // Search ignores case and accents: "acucar" finds "Açúcar".
+  function fold(s) { s = String(s == null ? '' : s).toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s; }
+  /* The seven sections of the book, each with its drawing. Drinks, desserts, sides and starters go by course;
+     vegetables, fish and meats by what is on the plate. A recipe page shows the first one it fits. */
+  var SECTIONS = [
+    { key: 'canapes', label: 'Canapés & snacks', test: function (r) { return /\bAntipasto\b/.test(r['Course']); } },
+    { key: 'sides', label: 'Sides', test: function (r) { return /\bContorno\b/.test(r['Course']); } },
+    { key: 'vegetables', label: 'Vegetables', test: function (r) { return /\b(vegetarian|vegan)\b/.test(r['Diet']); } },
+    { key: 'fish', label: 'Fish', test: function (r) { return /\bpescatarian\b/.test(r['Diet']); } },
+    { key: 'meats', label: 'Meats', test: function (r) { return /\bmeat\b/.test(r['Diet']); } },
+    { key: 'desserts', label: 'Desserts', test: function (r) { return /\bDolce\b/.test(r['Course']); } },
+    { key: 'cocktails', label: 'Cocktails', test: function (r) { return /\bBevanda\b/.test(r['Course']); } }
+  ];
+  function sectionOf(r) {
+    var order = ['cocktails', 'desserts', 'sides', 'canapes', 'meats', 'fish', 'vegetables'], i, j;
+    for (i = 0; i < order.length; i++) for (j = 0; j < SECTIONS.length; j++) if (SECTIONS[j].key === order[i] && SECTIONS[j].test(r)) return SECTIONS[j];
+    return null;
+  }
+  function sectionArt(sec, cls) { return h('img', { class: cls, src: 'img/sec-' + sec.key + '.png', alt: '' }); }
   function tagsOf(v) { return String(v || '').split(';').map(function (t) { return t.trim(); }).filter(Boolean); }
   function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } }); return out.sort(function (a, b) { return a.localeCompare(b, loc()); }); }
   // One entry per name whatever its capitals ("Salt" and "salt" are one ingredient); the capitalised spelling wins.
@@ -126,6 +145,20 @@
     S.recipes = table(data.recipes).filter(function (r) { return String(r['Recipe ID'] || '') !== ''; });
     S.gpKeys = (data.recipes[0] || []).map(String).filter(function (k) { return k.indexOf('Price at ') === 0; });
     S.ingBy = {}; S.stepBy = {};
+    // Names tab: a name as someone wrote it, the one ingredient it is, and the note that goes with it.
+    // synonyms.js adds the general vocabulary. Both feed the search; both tidy what is typed in the editor.
+    S.alias = {}; S.words = {};
+    function word(name, w) { var k = fold(name); if (w) S.words[k] = (S.words[k] ? S.words[k] + ' ' : '') + fold(w); }
+    (data.names || []).slice(1).forEach(function (r) {
+      var a = String(r[0] || '').trim(), c = String(r[1] || '').trim();
+      if (!a || !c) return;
+      S.alias[fold(a)] = { name: c, note: String(r[2] || '').trim() }; word(c, a);
+    });
+    var SYN = window.COOKBOOK_SYN || {}, FAM = window.COOKBOOK_FAM || {};
+    Object.keys(SYN).forEach(function (c) {
+      SYN[c].split('|').forEach(function (a) { word(c, a); if (!S.alias[fold(a)] && !SYN[a]) S.alias[fold(a)] = { name: c, note: '' }; });
+    });
+    Object.keys(FAM).forEach(function (w) { FAM[w].split('|').forEach(function (c) { word(c, w); }); });
     table(data.ingredients).forEach(function (r) { var id = r['Recipe ID']; if (!id) return; (S.ingBy[id] = S.ingBy[id] || []).push(r); });
     table(data.steps).forEach(function (r) { var id = r['Recipe ID']; if (!id) return; (S.stepBy[id] = S.stepBy[id] || []).push(r); });
     Object.keys(S.ingBy).forEach(function (id) { S.ingBy[id].sort(function (a, b) { return (num(a['Order']) || 0) - (num(b['Order']) || 0); }); });
@@ -143,11 +176,12 @@
     });
     S.settings = { gp: gp.length ? gp : [0.7, 0.8, 0.9], iva: iva };
     S.recipes.forEach(function (r) {
-      var ing = (S.ingBy[r['Recipe ID']] || []).map(function (x) { return [x['Ingredient'], tr(x['Ingredient'], 'en'), tr(x['Ingredient'], 'pt')].join(' '); }).join(' ');
+      var ing = (S.ingBy[r['Recipe ID']] || []).map(function (x) { return [x['Ingredient'], tr(x['Ingredient'], 'en'), tr(x['Ingredient'], 'pt'), S.words[fold(x['Ingredient'])] || '', x['Note']].join(' '); }).join(' ');
       var both = ['Dish', 'Region'].map(function (k) { return tr(r[k], 'en') + ' ' + tr(r[k], 'pt'); }).join(' ');
       var tags = ['Course', 'Technique', 'Diet', 'Contains (allergens)'].map(function (k) { return trTags(r[k]); }).join(' ');
       r._name = tr(r['Dish']);
-      r._hay = [r['Dish'], r['Cook / author'], r['Source'], r['Region'], r['Course'], r['Technique'], r['Diet'], r['Contains (allergens)'], ing, both, tags].join(' ').toLowerCase();
+      r._sec = sectionOf(r);
+      r._hay = [r['Dish'], r['Cook / author'], r['Source'], r['Region'], r['Course'], r['Technique'], r['Diet'], r['Contains (allergens)'], ing, both, tags].join(' '); r._hay = fold(r._hay);
       r._cost = typeof r['Recipe cost (€)'] === 'number' ? r['Recipe cost (€)'] : null;
       r._per = num(r['Cost per portion / piece (€)']);
     });
@@ -196,6 +230,14 @@
   function lost() {
     frame('recipes', [h('div', { class: 'lost' }, h('img', { src: 'img/plate.png', alt: '', width: 720, height: 451 }), h('h1', {}, L('That recipe is not in the cookbook')), h('p', { class: 'back' }, h('a', { href: '#/' }, L('Back to all recipes'))))]);
   }
+  // "Grated Pecorino" is Pecorino Romano with the note "grated": keep the ingredient list to ingredients.
+  function tidy(line) {
+    var a = S.alias[fold(String(line.name).trim())];
+    if (!a) return line;
+    line.name = a.name;
+    if (a.note && fold(line.note).indexOf(fold(a.note)) < 0) line.note = line.note ? line.note + '; ' + a.note : a.note;
+    return line;
+  }
   function load() {
     app.replaceChildren(h('p', { class: 'wait' }, L('Opening the cookbook…')));
     return call('load').then(function (j) { shape(j.data); render(); });
@@ -217,10 +259,16 @@
     var course = opt(h('select', { 'aria-label': L('Course'), onchange: function () { f.course = course.value; fill(); } }), uniq([].concat.apply([], S.recipes.map(function (r) { return tagsOf(r['Course']); }))), L('Any course'), f.course);
     var diet = opt(h('select', { 'aria-label': L('Diet'), onchange: function () { f.diet = diet.value; fill(); } }), uniq([].concat.apply([], S.recipes.map(function (r) { return tagsOf(r['Diet']); }))), L('Any diet'), f.diet);
     var source = opt(h('select', { 'aria-label': L('Source'), onchange: function () { f.source = source.value; fill(); } }), uniq(S.recipes.map(function (r) { return String(r['Source'] || ''); })), L('Any source'), f.source);
+    var tiles = h('div', { class: 'sections', role: 'group', 'aria-label': L('Sections') }, SECTIONS.map(function (x) {
+      return h('button', { class: 'tile', type: 'button', 'data-key': x.key, 'aria-pressed': 'false', onclick: function () { f.section = f.section === x.key ? '' : x.key; fill(); } }, sectionArt(x, ''), h('span', {}, L(x.label)));
+    }));
     function fill() {
-      var words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+      var words = fold(f.q).split(/\s+/).filter(Boolean), sec = null;
+      SECTIONS.forEach(function (x) { if (x.key === f.section) sec = x; });
+      [].forEach.call(tiles.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-key') === f.section ? 'true' : 'false'); });
       var rows = S.recipes.filter(function (r) {
         if (f.menu && String(r['On the menu']).toLowerCase() !== 'yes') return false;
+        if (sec && !sec.test(r)) return false;
         if (f.course && tagsOf(r['Course']).indexOf(f.course) < 0) return false;
         if (f.diet && tagsOf(r['Diet']).indexOf(f.diet) < 0) return false;
         if (f.source && String(r['Source']) !== f.source) return false;
@@ -239,7 +287,7 @@
       }));
       if (!rows.length) list.appendChild(h('li', {}, h('span', { class: 'meta' }, L('No recipe matches. Clear a filter or add the recipe.'))));
     }
-    frame('recipes', [h('div', { class: 'row filters' }, q, h('label', {}, menu, ' ' + L('On the menu')), course, diet, source), count, list]);
+    frame('recipes', [tiles, h('div', { class: 'row filters' }, q, h('label', {}, menu, ' ' + L('On the menu')), course, diet, source), count, list]);
     fill();
   }
 
@@ -316,6 +364,7 @@
     var link = String(r['Source link'] || '');
     frame('recipes', [
       h('p', { class: 'sub back' }, h('a', { href: '#/' }, L('All recipes'))),
+      r._sec ? sectionArt(r._sec, 'art') : null,
       h('h1', {}, r._name, String(r['On the menu']).toLowerCase() === 'yes' ? h('span', { class: 'stamp' }, L('on the menu')) : null),
       h('p', { class: 'sub' }, [r['Cook / author'], tr(r['Region']), r['Source']].filter(Boolean).join(', '), /^https:\/\//.test(link) ? [' ', h('a', { href: link, target: '_blank', rel: 'noopener' }, L('Original recipe'))] : null),
       tags,
@@ -377,7 +426,7 @@
       var out = { 'On the menu': menu.checked ? 'yes' : 'no' };
       Object.keys(fields).forEach(function (k) { out[k] = fields[k].value; });
       if (!String(out['Dish']).trim()) { msg.textContent = L('Give the recipe a name before saving.'); fields['Dish'].focus(); return; }
-      var ingredients = [].map.call(ingBody.children, function (tr) { var i = tr.querySelectorAll('input'); return { name: i[0].value, qty: i[1].value, unit: i[2].value, note: i[3].value }; });
+      var ingredients = [].map.call(ingBody.children, function (tr) { var i = tr.querySelectorAll('input'); return tidy({ name: i[0].value, qty: i[1].value, unit: i[2].value, note: i[3].value }); });
       var steps = [].map.call(stepBody.children, function (tr) { return { title: tr.querySelector('input').value, text: tr.querySelector('textarea').value }; });
       busy(true); save.disabled = true;
       call('saveRecipe', { recipe: { id: id || '', fields: out, ingredients: ingredients, steps: steps } }).then(function (j) {
