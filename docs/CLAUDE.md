@@ -127,7 +127,7 @@ change this definition, fix the pathspec in
 |---|---|
 | What `Code.gs` reads or writes, a tab's columns, the `load` answer | [[sheet-script-site]] |
 | The language switch, `lang.js`, the Translations lookup | [[sheet-script-site]] |
-| `_headers`, `.assetsignore`, how the site is deployed | [[sheet-script-site]] |
+| `_headers`, `.assetsignore`, `wrangler.jsonc`, how the site is deployed or previewed | [[sheet-script-site]] |
 | Cost formulas, cost statuses, the Costs, Names or Conversions tabs | [[costing]] |
 | The cost column, the cost breakdown, `saveCost` | [[costing]] |
 | `styles.css`, the cells of any table, a new field, the meta tags in `index.html` | [[phone-layout]] |

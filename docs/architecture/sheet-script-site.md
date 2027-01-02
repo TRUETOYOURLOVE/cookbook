@@ -9,10 +9,12 @@ sources:
   - code: lang.js
   - code: index.html
   - code: _headers
+  - code: wrangler.jsonc
+  - code: .assetsignore
   - code: README.md
   - ext: the Cookbook Google Sheet (tabs and formulas read on 2027-01-02)
   - ext: Cloudflare Workers Builds logs for the `cookbook` Worker (read on 2027-01-02)
-verified_at: a4135cf
+verified_at: 60e2e98
 ---
 
 # The sheet, the script and the site
@@ -45,8 +47,13 @@ as written, B the English, C the Portuguese, blank meaning "as written".
 
 ## How a change goes live
 
-A push to `main` triggers Cloudflare Workers Builds, which runs `npx wrangler deploy`.
-Wrangler finds no configuration, detects a static site, and uploads the repository root.
+A push to `main` triggers Cloudflare Workers Builds, which runs `npx wrangler deploy`
+with the settings in `wrangler.jsonc` and uploads the repository root, less whatever
+`.assetsignore` lists. A push to any other branch runs `npx wrangler preview` instead:
+the branch gets its own address on Cloudflare's `workers.dev` domain, one that follows
+the branch and one fixed to that build, and the pull request shows the link. Production
+is not touched until the branch is merged.
+
 The script is separate: the new `Code.gs` is pasted into the sheet's Apps Script editor
 and redeployed as a new version by hand (README, "Day to day").
 
@@ -76,12 +83,26 @@ and redeployed as a new version by hand (README, "Day to day").
 > ⚠️ **Everything in the repository root is published.** The deploy uploads the root as
 > static assets, so `README.md` and `apps-script/Code.gs` were public URLs until
 > `.assetsignore` listed them. Any new file or folder that is not part of the site
-> (`docs/`, `.claude/`, tests) must be added to `.assetsignore` in the same commit.
+> (`docs/`, `.claude/`, tests) must be added to `.assetsignore` in the same commit. The
+> list also has to name the tool folders (`.git`, `.wrangler`, `node_modules`) itself:
+> Wrangler only added those lines when it generated its own configuration.
 
-> ⚠️ **Every pull request shows a failed Cloudflare check.** Branches other than `main` run
-> `npx wrangler preview`, which stops because there is no Wrangler configuration with a
-> `previews` block. It says nothing about the code. The production deploy on `main` uses a
-> different command and is the one to watch.
+> ⚠️ **The empty `previews` block is not optional.** `npx wrangler preview` refuses to run
+> unless the configuration has one (`wrangler.jsonc:14`). Without it every push to a
+> branch fails its build and sends an email, which is how the first two pull requests
+> went. Production does not need the block, so deleting it breaks nothing you would
+> notice on the live site.
+
+> ⚠️ **A preview is the branch's pages on the live sheet.** Every build reads the same
+> `config.js`, so a preview signs in with the same password and talks to the same Apps
+> Script. A price saved on a preview is saved for real. The address is public; only the
+> cookbook's own password stands in front of the data.
+
+> ⚠️ **`wrangler.jsonc` must keep saying what production already does.** It holds the
+> settings `wrangler deploy` used to work out for itself on each build: the Worker's
+> name, the repository root as the site, the compatibility date. The custom domain lives
+> in the Cloudflare dashboard, not in this file. Change a line here and the next merge
+> to `main` changes the live site's deployment.
 
 > ⚠️ **Merge pull requests with a merge commit, never squash or rebase.** Each wiki page
 > records the commit it was checked against. A squashed merge leaves that commit out of

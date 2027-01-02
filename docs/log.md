@@ -41,3 +41,13 @@ Append-only. Newest entries at the bottom.
 - Not checked: any real phone. The test scripts stay out of the repository for the same
   reason as before: they run on a copy of the real sheet data.
 
+## [2027-01-02] change | branch builds now preview instead of failing
+
+- `wrangler.jsonc` committed with the settings production already used, plus the empty
+  `previews` block that `npx wrangler preview` demands. `.assetsignore` extended.
+- [[sheet-script-site]]: "How a change goes live" rewritten; the trap about every pull
+  request failing its check replaced by three about the configuration and the previews.
+- Checked on the first preview build: it passed, uploaded nothing new, served the six
+  site files and answered 404 for the README, the script, the wiki, `wrangler.jsonc`,
+  `.gitignore` and `.git`. The preview opened on the sign-in form.
+
