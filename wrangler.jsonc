@@ -1,0 +1,15 @@
+{
+  // The settings `wrangler deploy` used to work out for itself on every build, written down.
+  // They are committed for the sake of the last line: a branch build runs `wrangler preview`,
+  // which refuses to run unless the file has a "previews" block. The block can be empty.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cookbook",
+  "compatibility_date": "2026-12-17",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "."
+  },
+  "previews": {}
+}

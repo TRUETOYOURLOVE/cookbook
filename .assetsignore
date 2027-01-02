@@ -4,3 +4,13 @@ docs/
 CLAUDE.md
 README.md
 apps-script/
+wrangler.jsonc
+.gitignore
+
+# Things a build or a tool can leave in the folder. Wrangler used to add its own lines
+# here on every build; with a committed wrangler.jsonc it no longer does.
+.git
+.wrangler
+node_modules
+.dev.vars*
+.env*
