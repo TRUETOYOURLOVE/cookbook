@@ -46,8 +46,8 @@ textarea{width:100%;min-height:5rem;resize:vertical}
 .tags{display:grid;grid-template-columns:max-content 1fr;gap:.1rem .9rem;font-family:var(--sans);font-size:.85rem;margin:.8rem 0}
 .tags dt{color:var(--soft)} .tags dd{margin:0}
 .note{font-family:var(--sans);font-size:.85rem;background:var(--sheet);border-left:3px solid var(--marker);padding:.5rem .7rem;margin:.8rem 0}
-.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2rem}
-@media (max-width:52rem){.cols{grid-template-columns:1fr;gap:0} html{font-size:16px}}
+.cols{display:grid;grid-template-columns:minmax(27rem,5fr) minmax(0,6fr);gap:2rem}
+@media (max-width:57rem){.cols{grid-template-columns:minmax(0,1fr);gap:0} html{font-size:16px}}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.88rem}
 th{font-weight:600;text-align:left;border-bottom:1px solid var(--ink);padding:.3rem .4rem;vertical-align:bottom}
 td{border-bottom:1px solid var(--rule);padding:.3rem .4rem;vertical-align:top}
@@ -58,6 +58,7 @@ td.n.warn{white-space:normal;min-width:7rem}
 .costs td input.fill{width:6rem;text-align:right}
 .costs tfoot td{border-top:1px solid var(--ink);border-bottom:0;font-weight:600}
 td input.qty{width:5.2rem;text-align:right}
+@media (max-width:30rem){.cols td,.cols th{padding:.3rem .25rem} .cols td.n.warn{min-width:5rem} .cols td input.qty{width:4.4rem}}
 .scale{font-family:var(--sans);font-size:.85rem;margin:.4rem 0 .6rem}
 .scale input{width:5rem;text-align:right}
 ol.steps{padding-left:1.3rem;margin:0}
@@ -82,6 +83,6 @@ form.edit input[type=text],form.edit input[type=number],form.edit select{width:1
 .setup ol{font-family:var(--sans);font-size:.9rem}
 .busy{opacity:.55;pointer-events:none}
 @media (prefers-reduced-motion:no-preference){.busy{transition:opacity .15s}}
-@media print{.bar,.scale .btn,.actions,.receipt .check,.receipt .more{display:none} body{background:#fff}}
+@media print{.bar,.scale .btn,.actions,.receipt .check,.receipt .more{display:none} body{background:#fff} .scroll{overflow:visible} td.n a,th.n a{text-decoration:none}}
 
 .check input{margin:0 .5em 0 .25em}

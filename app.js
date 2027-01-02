@@ -317,10 +317,10 @@
         h('section', {}, h('h2', {}, L('Ingredients')),
           h('p', { class: 'scale row' }, baseYield != null ? [L('Makes') + ' ', yieldIn, ' ' + tr(r['Yield unit'])] : L('No yield set.'), times, h('button', { class: 'btn small', type: 'button', onclick: function () { setFactor(1); } }, L('Back to base'))),
           h('p', { class: 'sub' }, L('Change the yield or any yellow quantity and the rest follows.')),
-          ings.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', { class: 'n' }, L('Quantity')), h('th', {}, L('Unit')), h('th', { class: 'n' }, h('a', { href: costsHref(id), title: L('See the cost of each ingredient') }, L('Cost'))))),
+          ings.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, L('Ingredient')), h('th', { class: 'n' }, L('Quantity')), h('th', {}, L('Unit')), h('th', { class: 'n' }, h('a', { href: costsHref(id), title: L('See the cost of each ingredient') }, L('Cost'))))),
             h('tbody', {}, rows.map(function (row) {
               return h('tr', {}, h('td', {}, tr(row.x['Ingredient']), row.x['Note'] ? h('small', {}, tr(row.x['Note'])) : null), h('td', { class: 'n' }, row.input || ''), h('td', {}, tr(row.x['Unit'])), row.cost);
-            }))) : h('p', { class: 'msg' }, L('No ingredients yet. Edit the recipe to add them.')),
+            })))) : h('p', { class: 'msg' }, L('No ingredients yet. Edit the recipe to add them.')),
           receipt),
         h('section', {}, h('h2', {}, L('Method')),
           steps.length ? h('ol', { class: 'steps' }, steps.map(function (s) { return h('li', {}, s['Title'] ? h('b', {}, tr(s['Title'])) : null, tr(s['Method'])); })) : h('p', { class: 'msg' }, L('No method yet. Edit the recipe to add it.'))))
